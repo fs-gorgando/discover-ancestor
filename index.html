@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discover Your Ancestors!</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            font-size: 2.2em;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 1.1em;
+            margin-bottom: 30px;
+        }
+
+        .config-section {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .config-section h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+            font-weight: 600;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            color: #555;
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 0.95em;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #87b940;
+            box-shadow: 0 0 0 2px rgba(135, 185, 64, 0.1);
+        }
+
+        .button-container {
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .discover-btn {
+            background: #87b940;
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            font-size: 1.1em;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s, box-shadow 0.2s;
+        }
+
+        .discover-btn:hover {
+            background: #76a835;
+            box-shadow: 0 2px 6px rgba(135, 185, 64, 0.3);
+        }
+
+        .discover-btn:active {
+            background: #6a9730;
+        }
+
+        .discover-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 30px;
+            display: none;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #87b940;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .ancestor-card {
+            display: none;
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            margin-top: 20px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .ancestor-card h2 {
+            text-align: center;
+            color: #333;
+            font-size: 2em;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .ancestor-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+
+        .photo-section {
+            text-align: center;
+        }
+
+        .ancestor-photo {
+            max-width: 100%;
+            max-height: 400px;
+            border-radius: 4px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .photo-gallery {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .gallery-thumbnail {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 4px;
+            border: 2px solid #e0e0e0;
+            cursor: pointer;
+            transition: border-color 0.2s, transform 0.2s;
+        }
+
+        .gallery-thumbnail:hover {
+            border-color: #87b940;
+            transform: scale(1.05);
+        }
+
+        .gallery-thumbnail.active {
+            border-color: #87b940;
+            box-shadow: 0 0 0 2px rgba(135, 185, 64, 0.2);
+        }
+
+        .photo-count {
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .details-section {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .info-item {
+            background: #f9f9f9;
+            padding: 12px 15px;
+            border-radius: 4px;
+            margin-bottom: 12px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .info-label {
+            font-weight: 600;
+            color: #555;
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+
+        .info-value {
+            color: #333;
+            font-size: 1em;
+        }
+
+        .life-story {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 6px;
+            margin-top: 20px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .life-story h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            font-weight: 600;
+        }
+
+        .life-story p {
+            color: #555;
+            line-height: 1.7;
+            font-size: 1em;
+        }
+
+        .error-message {
+            background: #fff5f5;
+            color: #c53030;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 20px;
+            display: none;
+            border: 1px solid #feb2b2;
+        }
+
+        @media (max-width: 768px) {
+            .ancestor-info {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .discover-btn {
+                padding: 12px 30px;
+                font-size: 1em;
+            }
+
+            .gallery-thumbnail {
+                width: 60px;
+                height: 60px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>👵👴 Discover Your Ancestors! 👵👴</h1>
+        <p class="subtitle">Learn more about your family!</p>
+
+        <div class="config-section">
+            <h2>Settings</h2>
+            <div class="input-group">
+                <label for="startingPerson">Starting Person ID:</label>
+                <input type="text" id="startingPerson" value="KWXM-VQ8" placeholder="Enter the starting person ID">
+            </div>
+        </div>
+
+        <div class="button-container">
+            <button class="discover-btn" id="discoverBtn" onclick="discoverAncestor()">
+                🎲 Meet a Random Ancestor!
+            </button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="font-size: 1.3em; color: #764ba2; font-weight: bold;">Searching through your family tree...</p>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div class="ancestor-card" id="ancestorCard">
+            <h2 id="ancestorName">Ancestor Name</h2>
+
+            <div class="ancestor-info">
+                <div class="photo-section">
+                    <img id="ancestorPhoto" class="ancestor-photo" src="" alt="Ancestor Photo">
+                    <div class="photo-gallery" id="photoGallery"></div>
+                    <div class="photo-count" id="photoCount"></div>
+                </div>
+
+                <div class="details-section">
+                    <div class="info-item">
+                        <span class="info-label">Born:</span>
+                        <span class="info-value" id="birthInfo">Date and Place</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Died:</span>
+                        <span class="info-value" id="deathInfo">Date and Place</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Lived:</span>
+                        <span class="info-value" id="lifespan">Years</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="life-story">
+                <h3>📖 Their Story</h3>
+                <p id="storyText">Life story goes here...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allAncestors = [];
+        let eligibleAncestors = [];
+
+        async function fetchWithAuth(url, accessToken) {
+            const response = await fetch(url, {
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`,
+                    'Accept': 'application/json'
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+            }
+
+            return await response.json();
+        }
+
+        async function fetchAncestry(personId, accessToken) {
+            const url = `https://apibeta.familysearch.org/platform/tree/ancestry?person=${personId}&generations=8&personDetails=true`;
+            return await fetchWithAuth(url, accessToken);
+        }
+
+        async function fetchPersonMemories(personId, accessToken) {
+            const url = `https://apibeta.familysearch.org/platform/tree/persons/${personId}/memories`;
+            try {
+                return await fetchWithAuth(url, accessToken);
+            } catch (error) {
+                console.log(`No memories found for ${personId}`);
+                return null;
+            }
+        }
+
+        async function fetchPersonDetails(personId, accessToken) {
+            const url = `https://apibeta.familysearch.org/platform/tree/persons/${personId}`;
+            return await fetchWithAuth(url, accessToken);
+        }
+
+        function extractPersonsFromAncestry(ancestryData) {
+            const persons = [];
+            const personGenerations = new Map();
+
+            // Build generation map from ancestry response
+            if (ancestryData.persons) {
+                // The ancestry endpoint returns persons with ascendancyNumber
+                // which indicates their position in the tree
+                ancestryData.persons.forEach(person => {
+                    const ascendancy = person.display?.ascendancyNumber || 1;
+                    // Calculate generation: log2 of ascendancy number
+                    // 1 = gen 0 (starting person), 2-3 = gen 1 (parents), 4-7 = gen 2 (grandparents), etc.
+                    const generation = Math.floor(Math.log2(ascendancy));
+                    person.generation = generation;
+                    persons.push(person);
+                });
+            }
+            return persons;
+        }
+
+        function getDisplayInfo(person) {
+            const display = person.display || {};
+            const name = display.name || 'Unknown Name';
+            const birthDate = display.birthDate || '';
+            const birthPlace = display.birthPlace || '';
+            const deathDate = display.deathDate || '';
+            const deathPlace = display.deathPlace || '';
+            const lifespan = display.lifespan || '';
+            const gender = display.gender || '';
+
+            return {
+                name,
+                birthDate,
+                birthPlace,
+                deathDate,
+                deathPlace,
+                lifespan,
+                gender
+            };
+        }
+
+        function getPronouns(gender) {
+            // Returns { subject, object, possessive }
+            const genderLower = gender.toLowerCase();
+            if (genderLower === 'male') {
+                return { subject: 'He', object: 'him', possessive: 'his' };
+            } else if (genderLower === 'female') {
+                return { subject: 'She', object: 'her', possessive: 'her' };
+            } else {
+                return { subject: 'They', object: 'them', possessive: 'their' };
+            }
+        }
+
+        function generateLifeStory(person) {
+            const info = getDisplayInfo(person);
+            const pronouns = getPronouns(info.gender);
+            const firstName = info.name.split(' ')[0];
+
+            let story = `Meet ${info.name}! `;
+
+            if (info.birthDate && info.birthPlace) {
+                story += `${firstName} was born on ${info.birthDate} in ${info.birthPlace}. `;
+            } else if (info.birthDate) {
+                story += `${firstName} was born in ${info.birthDate}. `;
+            } else if (info.birthPlace) {
+                story += `${firstName} was born in ${info.birthPlace}. `;
+            }
+
+            if (info.lifespan) {
+                // Extract year range like "1863-1945" and calculate age
+                const yearMatch = info.lifespan.match(/(\d{4})-(\d{4})/);
+                if (yearMatch && yearMatch[1] && yearMatch[2]) {
+                    const birthYear = parseInt(yearMatch[1]);
+                    const deathYear = parseInt(yearMatch[2]);
+                    const age = deathYear - birthYear;
+                    if (age > 0 && age < 120) {
+                        story += `${pronouns.subject} lived for ${age} years. `;
+                    }
+                } else {
+                    // If format is just age in years, use it
+                    const ageMatch = info.lifespan.match(/^(\d{1,3})\s*(years?)?$/);
+                    if (ageMatch && ageMatch[1]) {
+                        const age = parseInt(ageMatch[1]);
+                        if (age > 0 && age < 120) {
+                            story += `${pronouns.subject} lived for ${age} years. `;
+                        }
+                    }
+                }
+            }
+
+            if (info.deathDate && info.deathPlace) {
+                story += `${firstName} passed away on ${info.deathDate} in ${info.deathPlace}. `;
+            }
+
+            story += `${info.name} is part of your family tree and ${pronouns.possessive} story is now part of your story too! Think about what life was like when ${pronouns.subject.toLowerCase()} ${pronouns.subject === 'They' ? 'were' : 'was'} alive. What amazing things ${pronouns.subject.toLowerCase()} must have seen and experienced!`;
+
+            return story;
+        }
+
+        async function checkForPhotos(personId, accessToken) {
+            try {
+                const memories = await fetchPersonMemories(personId, accessToken);
+
+                if (memories && memories.sourceDescriptions) {
+                    const photos = memories.sourceDescriptions.filter(sd =>
+                        sd.mediaType && sd.mediaType.startsWith('image/')
+                    );
+
+                    if (photos.length > 0) {
+                        // Limit to first 10 photos and return their URLs
+                        const photoUrls = photos.slice(0, 10).map(photo =>
+                            photo.about || photo.links?.image?.href
+                        ).filter(url => url); // Filter out any undefined/null URLs
+
+                        return photoUrls.length > 0 ? photoUrls : null;
+                    }
+                }
+            } catch (error) {
+                console.log(`Error checking photos for ${personId}:`, error);
+            }
+            return null;
+        }
+
+        function getAccessToken() {
+            // Try to get from localStorage first
+            let token = localStorage.getItem('familysearch_access_token');
+
+            // If no token, prompt user
+            if (!token) {
+                token = prompt('Please enter your FamilySearch access token:');
+                if (token) {
+                    localStorage.setItem('familysearch_access_token', token.trim());
+                }
+            }
+
+            return token ? token.trim() : null;
+        }
+
+        function promptForNewToken() {
+            const token = prompt('The previous access token is no longer valid. Please enter a new FamilySearch access token:');
+            if (token) {
+                localStorage.setItem('familysearch_access_token', token.trim());
+                return token.trim();
+            }
+            return null;
+        }
+
+        async function discoverAncestor() {
+            let accessToken = getAccessToken();
+            const startingPerson = document.getElementById('startingPerson').value.trim();
+
+            if (!accessToken) {
+                showError('Access token is required!');
+                return;
+            }
+
+            if (!startingPerson) {
+                showError('Please enter a starting person ID!');
+                return;
+            }
+
+            // Hide previous results and errors
+            document.getElementById('ancestorCard').style.display = 'none';
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('discoverBtn').disabled = true;
+
+            try {
+                // Fetch ancestry tree
+                const ancestryData = await fetchAncestry(startingPerson, accessToken);
+                allAncestors = extractPersonsFromAncestry(ancestryData);
+
+                if (allAncestors.length === 0) {
+                    showError('No ancestors found in the family tree!');
+                    return;
+                }
+
+                // Filter ancestors: exclude starting person and check for sufficient data
+                eligibleAncestors = [];
+
+                for (const person of allAncestors) {
+                    if (person.id === startingPerson) continue;
+
+                    const info = getDisplayInfo(person);
+
+                    // Check if has enough info for a story
+                    const hasEnoughInfo = (info.birthDate || info.birthPlace) && info.name !== 'Unknown Name';
+
+                    if (hasEnoughInfo) {
+                        // Check for photos
+                        const photoUrls = await checkForPhotos(person.id, accessToken);
+                        if (photoUrls) {
+                            eligibleAncestors.push({
+                                person: person,
+                                photoUrls: photoUrls
+                            });
+                        }
+                    }
+                }
+
+                if (eligibleAncestors.length === 0) {
+                    showError('No ancestors found with photos and enough information for a story. Try a different starting person or add more photos to your family tree!');
+                    return;
+                }
+
+                // Group ancestors by generation
+                const ancestorsByGeneration = {};
+                eligibleAncestors.forEach(ancestor => {
+                    const gen = ancestor.person.generation || 0;
+                    if (!ancestorsByGeneration[gen]) {
+                        ancestorsByGeneration[gen] = [];
+                    }
+                    ancestorsByGeneration[gen].push(ancestor);
+                });
+
+                // Select from generations in priority order:
+                // Generation 3 = great-grandparents, 4 = 2nd great-grandparents, 5 = 3rd great-grandparents
+                let selectedAncestor = null;
+                for (let gen = 3; gen <= 8; gen++) {
+                    if (ancestorsByGeneration[gen] && ancestorsByGeneration[gen].length > 0) {
+                        // Randomly select from this generation
+                        const randomIndex = Math.floor(Math.random() * ancestorsByGeneration[gen].length);
+                        selectedAncestor = ancestorsByGeneration[gen][randomIndex];
+                        break;
+                    }
+                }
+
+                // If no ancestors in generations 3-8, pick from any available generation
+                if (!selectedAncestor) {
+                    const randomIndex = Math.floor(Math.random() * eligibleAncestors.length);
+                    selectedAncestor = eligibleAncestors[randomIndex];
+                }
+
+                displayAncestor(selectedAncestor);
+
+            } catch (error) {
+                console.error('Error:', error);
+
+                // Check if it's a 401 error (unauthorized)
+                if (error.message.includes('401')) {
+                    // Clear the old token and prompt for a new one
+                    localStorage.removeItem('familysearch_access_token');
+                    const newToken = promptForNewToken();
+
+                    if (newToken) {
+                        // Retry with new token
+                        document.getElementById('loading').style.display = 'block';
+                        document.getElementById('discoverBtn').disabled = true;
+                        setTimeout(() => discoverAncestor(), 100);
+                        return;
+                    } else {
+                        showError('Access token is required to continue.');
+                    }
+                } else {
+                    showError(`Oops! Something went wrong: ${error.message}`);
+                }
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('discoverBtn').disabled = false;
+            }
+        }
+
+        function selectPhoto(photoUrl) {
+            // Update main photo
+            document.getElementById('ancestorPhoto').src = photoUrl;
+
+            // Update active state on thumbnails
+            const thumbnails = document.querySelectorAll('.gallery-thumbnail');
+            thumbnails.forEach(thumb => {
+                if (thumb.src === photoUrl) {
+                    thumb.classList.add('active');
+                } else {
+                    thumb.classList.remove('active');
+                }
+            });
+        }
+
+        function displayAncestor(ancestorData) {
+            const person = ancestorData.person;
+            const photoUrls = ancestorData.photoUrls;
+            const info = getDisplayInfo(person);
+
+            // Update display
+            document.getElementById('ancestorName').textContent = info.name;
+            document.getElementById('ancestorPhoto').src = photoUrls[0];
+            document.getElementById('birthInfo').textContent =
+                `${info.birthDate || 'Unknown'}${info.birthPlace ? ' in ' + info.birthPlace : ''}`;
+            document.getElementById('deathInfo').textContent =
+                `${info.deathDate || 'Unknown'}${info.deathPlace ? ' in ' + info.deathPlace : ''}`;
+            document.getElementById('lifespan').textContent = info.lifespan || 'Unknown';
+
+            const story = generateLifeStory(person);
+            document.getElementById('storyText').textContent = story;
+
+            // Build photo gallery
+            const galleryDiv = document.getElementById('photoGallery');
+            const photoCountDiv = document.getElementById('photoCount');
+            galleryDiv.innerHTML = '';
+
+            if (photoUrls.length > 1) {
+                photoUrls.forEach((url, index) => {
+                    const thumbnail = document.createElement('img');
+                    thumbnail.src = url;
+                    thumbnail.alt = `${info.name} photo ${index + 1}`;
+                    thumbnail.className = 'gallery-thumbnail';
+                    if (index === 0) {
+                        thumbnail.classList.add('active');
+                    }
+                    thumbnail.onclick = () => selectPhoto(url);
+                    galleryDiv.appendChild(thumbnail);
+                });
+
+                photoCountDiv.textContent = `${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''} available`;
+            } else {
+                photoCountDiv.textContent = '';
+            }
+
+            document.getElementById('ancestorCard').style.display = 'block';
+
+            // Scroll to the card
+            document.getElementById('ancestorCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('discoverBtn').disabled = false;
+        }
+
+        // Initialize with default token if first time
+        (function init() {
+            if (!localStorage.getItem('familysearch_access_token')) {
+                // Set the default token for first-time users
+                localStorage.setItem('familysearch_access_token', 'b0-3c3A24aEWSm.VjCpDAmlYI0');
+            }
+        })();
+    </script>
+</body>
+</html>
