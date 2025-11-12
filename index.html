@@ -69,7 +69,8 @@
             font-size: 0.95em;
         }
 
-        input[type="text"] {
+        input[type="text"],
+        input[type="password"] {
             width: 100%;
             padding: 10px 12px;
             border: 1px solid #ccc;
@@ -78,10 +79,59 @@
             transition: border-color 0.3s;
         }
 
-        input[type="text"]:focus {
+        input[type="text"]:focus,
+        input[type="password"]:focus {
             outline: none;
             border-color: #87b940;
             box-shadow: 0 0 0 2px rgba(135, 185, 64, 0.1);
+        }
+
+        input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .login-btn {
+            background: #2075C7;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1em;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+            transition: background-color 0.2s;
+        }
+
+        .login-btn:hover {
+            background: #1a5da0;
+        }
+
+        .login-btn:active {
+            background: #145080;
+        }
+
+        .login-status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            display: none;
+        }
+
+        .login-status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .login-status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
         }
 
         .button-container {
@@ -292,11 +342,29 @@
         <p class="subtitle">Learn more about your family!</p>
 
         <div class="config-section">
-            <h2>Settings</h2>
+            <h2>FamilySearch Login</h2>
+            <div class="input-group">
+                <label for="username">Username:</label>
+                <input type="text" id="username" placeholder="FamilySearch username" autocomplete="username">
+            </div>
+            <div class="input-group">
+                <label for="password">Password:</label>
+                <input type="password" id="password" placeholder="FamilySearch password" autocomplete="current-password">
+            </div>
+            <div class="input-group">
+                <label>
+                    <input type="checkbox" id="rememberMe">
+                    Remember username (never stores password)
+                </label>
+            </div>
             <div class="input-group">
                 <label for="startingPerson">Starting Person ID:</label>
-                <input type="text" id="startingPerson" value="KWXM-VQ8" placeholder="Enter the starting person ID">
+                <input type="text" id="startingPerson" placeholder="Leave blank to use your ID">
             </div>
+            <button class="login-btn" onclick="loginAndGetToken()">
+                🔐 Login & Get Access Token
+            </button>
+            <div id="loginStatus" class="login-status"></div>
         </div>
 
         <div class="button-container">
@@ -348,6 +416,7 @@
     <script>
         let allAncestors = [];
         let eligibleAncestors = [];
+        let shownAncestorIds = new Set(); // Track ancestors shown in this session
 
         async function fetchWithAuth(url, accessToken) {
             const response = await fetch(url, {
@@ -365,7 +434,7 @@
         }
 
         async function fetchAncestry(personId, accessToken) {
-            const url = `https://apibeta.familysearch.org/platform/tree/ancestry?person=${personId}&generations=4&personDetails=true`;
+            const url = `https://apibeta.familysearch.org/platform/tree/ancestry?person=${personId}&generations=5&personDetails=true`;
             return await fetchWithAuth(url, accessToken);
         }
 
@@ -563,62 +632,210 @@
             const pronouns = getPronouns(info.gender);
             const firstName = info.name.split(' ')[0];
 
-            let story = `Meet ${info.name}! `;
-
-            // Extract birth year for historical event lookup
+            // Extract birth year, death year, and age
             let birthYear = null;
-            if (info.lifespan) {
-                const yearMatch = info.lifespan.match(/(\d{4})-(\d{4})/);
-                if (yearMatch && yearMatch[1]) {
-                    birthYear = parseInt(yearMatch[1]);
-                }
-            }
-
-            if (info.birthDate && info.birthPlace) {
-                story += `${firstName} was born on ${info.birthDate} in ${info.birthPlace}. `;
-            } else if (info.birthDate) {
-                story += `${firstName} was born in ${info.birthDate}. `;
-            } else if (info.birthPlace) {
-                story += `${firstName} was born in ${info.birthPlace}. `;
-            }
-
-            // Add historical event if we have birth year and place
-            if (birthYear && info.birthPlace) {
-                const historicalEvent = getHistoricalEvent(birthYear, info.birthPlace);
-                if (historicalEvent) {
-                    story += `Around the time ${firstName} was born, ${historicalEvent.description}! `;
-                }
-            }
+            let deathYear = null;
+            let age = null;
 
             if (info.lifespan) {
-                // Extract year range like "1863-1945" and calculate age
                 const yearMatch = info.lifespan.match(/(\d{4})-(\d{4})/);
                 if (yearMatch && yearMatch[1] && yearMatch[2]) {
-                    const birthYear = parseInt(yearMatch[1]);
-                    const deathYear = parseInt(yearMatch[2]);
-                    const age = deathYear - birthYear;
-                    if (age > 0 && age < 120) {
-                        story += `${pronouns.subject} lived for ${age} years. `;
-                    }
-                } else {
-                    // If format is just age in years, use it
-                    const ageMatch = info.lifespan.match(/^(\d{1,3})\s*(years?)?$/);
-                    if (ageMatch && ageMatch[1]) {
-                        const age = parseInt(ageMatch[1]);
-                        if (age > 0 && age < 120) {
-                            story += `${pronouns.subject} lived for ${age} years. `;
-                        }
-                    }
+                    birthYear = parseInt(yearMatch[1]);
+                    deathYear = parseInt(yearMatch[2]);
+                    age = deathYear - birthYear;
                 }
             }
 
-            if (info.deathDate && info.deathPlace) {
-                story += `${firstName} passed away on ${info.deathDate} in ${info.deathPlace}. `;
+            // Get historical event
+            const historicalEvent = birthYear && info.birthPlace ? getHistoricalEvent(birthYear, info.birthPlace) : null;
+
+            // Generate varied story structure
+            const storyType = Math.floor(Math.random() * 4);
+            let story = '';
+
+            switch(storyType) {
+                case 0: // Historical perspective
+                    story = generateHistoricalPerspective(info, pronouns, firstName, birthYear, deathYear, age, historicalEvent, person.generation);
+                    break;
+                case 1: // Era focus
+                    story = generateEraFocus(info, pronouns, firstName, birthYear, deathYear, age, historicalEvent, person.generation);
+                    break;
+                case 2: // Personal journey
+                    story = generatePersonalJourney(info, pronouns, firstName, birthYear, deathYear, age, historicalEvent, person.generation);
+                    break;
+                case 3: // Legacy perspective
+                    story = generateLegacyPerspective(info, pronouns, firstName, birthYear, deathYear, age, historicalEvent, person.generation);
+                    break;
             }
 
-            story += `${info.name} is part of your family tree and ${pronouns.possessive} story is now part of your story too! Think about what life was like when ${pronouns.subject.toLowerCase()} ${pronouns.subject === 'They' ? 'were' : 'was'} alive. What amazing things ${pronouns.subject.toLowerCase()} must have seen and experienced!`;
+            return story;
+        }
+
+        function generateHistoricalPerspective(info, pronouns, firstName, birthYear, deathYear, age, historicalEvent, generation) {
+            let story = `This is ${info.name}, your ${getRelationshipDescription(generation, info.gender)}. `;
+
+            if (birthYear && info.birthPlace) {
+                story += `Born in ${birthYear} in ${info.birthPlace}, ${pronouns.subject.toLowerCase()} lived during a transformative period in history. `;
+
+                if (historicalEvent) {
+                    story += `${firstName}'s early years coincided with ${historicalEvent.description}. `;
+                }
+
+                // Add historical depth based on era
+                if (birthYear < 1850) {
+                    story += `This was an era before electricity, indoor plumbing, or modern medicine. Life expectancy was shorter, and daily survival required physical labor most of us can barely imagine. `;
+                } else if (birthYear < 1900) {
+                    story += `${firstName} witnessed the shift from an agricultural to an industrial society, as railroads connected distant places and cities grew rapidly. `;
+                } else if (birthYear < 1930) {
+                    story += `${pronouns.subject} experienced the rapid technological changes of the early 20th century—automobiles, electricity, and radio transformed daily life. `;
+                } else if (birthYear < 1950) {
+                    story += `Growing up during the Great Depression and World War II, ${firstName} knew economic hardship and global conflict firsthand. `;
+                } else if (birthYear < 1970) {
+                    story += `${firstName}'s generation saw the Space Age, the Civil Rights Movement, and cultural revolutions that reshaped society. `;
+                }
+            }
+
+            if (age && age > 0) {
+                const lifespanYears = deathYear - birthYear;
+                story += `Over ${pronouns.possessive} ${age} years, ${firstName} witnessed changes that would have seemed like science fiction to earlier generations. `;
+            }
+
+            story += `The decisions ${pronouns.subject.toLowerCase()} made—where to live, whom to marry, how to raise children—created the path that eventually led to you.`;
 
             return story;
+        }
+
+        function generateEraFocus(info, pronouns, firstName, birthYear, deathYear, age, historicalEvent, generation) {
+            let story = `${info.name} was your ${getRelationshipDescription(generation, info.gender)}`;
+
+            if (info.birthPlace) {
+                story += ` from ${info.birthPlace}`;
+            }
+            story += `. `;
+
+            if (birthYear) {
+                // Era-specific details with variety
+                if (birthYear < 1870) {
+                    const details = [
+                        `Communication was limited to handwritten letters that took weeks to arrive. News traveled slowly, and most people never ventured more than 50 miles from home.`,
+                        `Medicine relied on remedies we'd consider primitive today. Diseases like typhoid and cholera were common threats, and childbirth was dangerous.`,
+                        `Education, if available at all, often ended at elementary school. Knowledge was passed down through apprenticeships and family traditions.`
+                    ];
+                    story += details[Math.floor(Math.random() * details.length)] + ` `;
+                } else if (birthYear < 1920) {
+                    const details = [
+                        `The average workweek was 60 hours, often in factories without safety regulations. Child labor was common, and retirement didn't exist for most workers.`,
+                        `Entertainment meant live performances, reading, or community gatherings. There were no recordings of music or voices—every performance was unique and unrepeatable.`,
+                        `Urbanization was accelerating. ${firstName} likely witnessed ${pronouns.possessive} community transform from rural farmland to industrial centers.`
+                    ];
+                    story += details[Math.floor(Math.random() * details.length)] + ` `;
+                } else if (birthYear < 1950) {
+                    const details = [
+                        `${firstName}'s generation experienced two world wars and the Great Depression. Economic insecurity and global conflict defined their formative years.`,
+                        `Radio brought the world into people's homes for the first time. Families gathered around to hear news, music, and stories together.`,
+                        `Social roles were more rigidly defined by gender, class, and race. The movements for equality that we study in history class were battles ${firstName} witnessed or participated in.`
+                    ];
+                    story += details[Math.floor(Math.random() * details.length)] + ` `;
+                } else if (birthYear < 1980) {
+                    const details = [
+                        `${firstName} grew up during the Cold War, when nuclear anxiety was real and school drills prepared children for potential attacks.`,
+                        `Television revolutionized culture, bringing shared national experiences—from moon landings to political upheavals—into every living room.`,
+                        `The suburbs expanded, higher education became more accessible, and the middle class grew. ${firstName}'s opportunities likely differed significantly from ${pronouns.possessive} parents'.`
+                    ];
+                    story += details[Math.floor(Math.random() * details.length)] + ` `;
+                }
+
+                if (historicalEvent) {
+                    story += `The fact that ${historicalEvent.description} shaped ${pronouns.possessive} worldview and opportunities. `;
+                }
+            }
+
+            story += `Every generation faces its own challenges and creates its own innovations. ${firstName}'s experiences, though different from ours, connect directly to the world you inherited.`;
+
+            return story;
+        }
+
+        function generatePersonalJourney(info, pronouns, firstName, birthYear, deathYear, age, historicalEvent, generation) {
+            let story = `Meet ${firstName}, your ${getRelationshipDescription(generation, info.gender)}. `;
+
+            if (age && age > 0) {
+                story += `${pronouns.subject} lived ${age} years`;
+                if (birthYear && deathYear) {
+                    story += ` (${birthYear}-${deathYear})`;
+                }
+                if (info.birthPlace) {
+                    story += `, with roots in ${info.birthPlace}`;
+                }
+                story += `. `;
+            }
+
+            // Personal reflection variations
+            const reflections = [
+                `Think about how different ${pronouns.possessive} daily life was from yours. No instant communication, no internet, no streaming entertainment. How did people build relationships, find information, or spend their leisure time?`,
+                `Consider what ${pronouns.subject.toLowerCase()} valued. Family structures, career paths, and life goals were often determined by necessity rather than choice. Yet ${firstName} navigated these constraints to create a life.`,
+                `${firstName}'s choices ripple through generations. The place ${pronouns.subject.toLowerCase()} chose to settle, the work ${pronouns.subject.toLowerCase()} pursued, the values ${pronouns.subject.toLowerCase()} held—all influenced your family's trajectory.`,
+                `What challenges did ${firstName} face that we can't fully understand? What strengths did ${pronouns.subject.toLowerCase()} develop that our modern conveniences have made less necessary?`
+            ];
+
+            story += reflections[Math.floor(Math.random() * reflections.length)] + ` `;
+
+            if (historicalEvent && birthYear) {
+                story += `Growing up when ${historicalEvent.description} likely shaped ${pronouns.possessive} perspective in ways we can only imagine. `;
+            }
+
+            story += `You share ${firstName}'s DNA, and in ways both obvious and subtle, ${pronouns.possessive} legacy lives on through you.`;
+
+            return story;
+        }
+
+        function generateLegacyPerspective(info, pronouns, firstName, birthYear, deathYear, age, historicalEvent, generation) {
+            let story = `${info.name}—your ${getRelationshipDescription(generation, info.gender)}—represents one branch of your family tree. `;
+
+            if (birthYear) {
+                const generationsAgo = Math.floor((new Date().getFullYear() - birthYear) / 25);
+                story += `Born ${generationsAgo} generations ago, ${pronouns.subject.toLowerCase()} lived in a world fundamentally different from ours. `;
+            }
+
+            // Legacy-focused variations
+            const legacyThemes = [
+                `Every person in your ancestry had to survive childhood, find a partner, and successfully raise children for you to exist. ${firstName} was one crucial link in that chain.`,
+                `You carry roughly ${Math.pow(0.5, generation) * 100}% of ${firstName}'s genetic material. But ${pronouns.possessive} influence extends beyond DNA—family stories, values, and traditions flow through generations.`,
+                `${firstName} made countless decisions without knowing their long-term impact. Moving to a new place, choosing a profession, marrying someone—each choice altered your family's path.`,
+                `Genealogy reveals how interconnected we are. ${firstName}'s community, neighbors, and extended family all contributed to the environment that shaped ${pronouns.possessive} children, and their children, leading eventually to you.`
+            ];
+
+            story += legacyThemes[Math.floor(Math.random() * legacyThemes.length)] + ` `;
+
+            if (info.birthPlace) {
+                story += `${firstName}'s connection to ${info.birthPlace} is part of your heritage. `;
+            }
+
+            if (historicalEvent) {
+                story += `Living when ${historicalEvent.description} meant ${pronouns.subject.toLowerCase()} experienced history we only read about. `;
+            }
+
+            if (age && age > 40) {
+                story += `${pronouns.subject} had enough time to establish ${pronouns.possessive} own legacy, raise a family, and influence the next generation. `;
+            }
+
+            story += `Researching ${firstName}'s life isn't just about the past—it's about understanding the forces that shaped your own family's story.`;
+
+            return story;
+        }
+
+        function getRelationshipDescription(generation, gender) {
+            const genderLower = (gender || '').toLowerCase();
+            const isMale = genderLower === 'male';
+            const isFemale = genderLower === 'female';
+
+            const relationships = {
+                1: isMale ? 'father' : isFemale ? 'mother' : 'parent',
+                2: isMale ? 'grandfather' : isFemale ? 'grandmother' : 'grandparent',
+                3: isMale ? 'great-grandfather' : isFemale ? 'great-grandmother' : 'great-grandparent',
+                4: isMale ? '2nd great-grandfather' : isFemale ? '2nd great-grandmother' : '2nd great-grandparent',
+                5: isMale ? '3rd great-grandfather' : isFemale ? '3rd great-grandmother' : '3rd great-grandparent'
+            };
+            return relationships[generation] || (isMale ? 'grandfather' : isFemale ? 'grandmother' : 'ancestor');
         }
 
         async function checkForPhotos(personId, accessToken) {
@@ -645,27 +862,127 @@
             return null;
         }
 
-        function getAccessToken() {
-            // Try to get from localStorage first
-            let token = localStorage.getItem('familysearch_access_token');
+        // OAuth and Authentication Functions
+        const CLIENT_ID = 'WCQY-7J1Q-GKVV-7DNM-SQ5M-9Q5H-JX3H-CMJK'; // Beta environment client ID
+        const AUTH_URL = 'https://identbeta.familysearch.org/cis-web/oauth2/v3/token';
+        const CURRENT_USER_URL = 'https://apibeta.familysearch.org/platform/tree/current-person';
 
-            // If no token, prompt user
-            if (!token) {
-                token = prompt('Please enter your FamilySearch access token:');
-                if (token) {
-                    localStorage.setItem('familysearch_access_token', token.trim());
-                }
+        async function loginAndGetToken() {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const rememberMe = document.getElementById('rememberMe').checked;
+            const loginStatus = document.getElementById('loginStatus');
+
+            // Clear previous status
+            loginStatus.className = 'login-status';
+            loginStatus.textContent = '';
+
+            if (!username || !password) {
+                loginStatus.className = 'login-status error';
+                loginStatus.textContent = 'Please enter both username and password';
+                return;
             }
 
-            return token ? token.trim() : null;
+            try {
+                loginStatus.className = 'login-status';
+                loginStatus.textContent = 'Logging in...';
+                loginStatus.style.display = 'block';
+
+                // Request new access token
+                const response = await fetch(AUTH_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: new URLSearchParams({
+                        'grant_type': 'password',
+                        'client_id': CLIENT_ID,
+                        'username': username,
+                        'password': password
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error_description || 'Authentication failed');
+                }
+
+                const data = await response.json();
+                const accessToken = data.access_token;
+
+                if (!accessToken) {
+                    throw new Error('No access token received');
+                }
+
+                // Store access token
+                localStorage.setItem('familysearch_access_token', accessToken);
+
+                // Handle remember me - ONLY save username, NEVER password
+                if (rememberMe) {
+                    localStorage.setItem('familysearch_username', username);
+                } else {
+                    localStorage.removeItem('familysearch_username');
+                }
+
+                // Get current user's person ID if not provided
+                let personId = document.getElementById('startingPerson').value.trim();
+                if (!personId) {
+                    personId = await getCurrentPersonId(accessToken);
+                    document.getElementById('startingPerson').value = personId;
+                }
+
+                // Clear password field for security
+                document.getElementById('password').value = '';
+
+                loginStatus.className = 'login-status success';
+                loginStatus.textContent = `✓ Successfully logged in! Person ID: ${personId}`;
+
+            } catch (error) {
+                loginStatus.className = 'login-status error';
+                loginStatus.textContent = `Error: ${error.message}`;
+                console.error('Login error:', error);
+            }
+        }
+
+        async function getCurrentPersonId(accessToken) {
+            const response = await fetch(CURRENT_USER_URL, {
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`,
+                    'Accept': 'application/json'
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to get current person ID');
+            }
+
+            const data = await response.json();
+            const persons = data.persons || [];
+            if (persons.length > 0) {
+                return persons[0].id;
+            }
+
+            throw new Error('No person ID found for current user');
+        }
+
+        function getAccessToken() {
+            const token = localStorage.getItem('familysearch_access_token');
+            if (!token) {
+                showError('Please login first using the "Login & Get Access Token" button');
+                return null;
+            }
+            return token.trim();
         }
 
         function promptForNewToken() {
-            const token = prompt('The previous access token is no longer valid. Please enter a new FamilySearch access token:');
-            if (token) {
-                localStorage.setItem('familysearch_access_token', token.trim());
-                return token.trim();
-            }
+            // Clear existing token
+            localStorage.removeItem('familysearch_access_token');
+
+            // Show error message prompting user to re-login
+            const loginStatus = document.getElementById('loginStatus');
+            loginStatus.className = 'login-status error';
+            loginStatus.textContent = 'Your session has expired. Please login again.';
+
             return null;
         }
 
@@ -727,33 +1044,24 @@
                     return;
                 }
 
-                // Group ancestors by generation
-                const ancestorsByGeneration = {};
-                eligibleAncestors.forEach(ancestor => {
-                    const gen = ancestor.person.generation || 0;
-                    if (!ancestorsByGeneration[gen]) {
-                        ancestorsByGeneration[gen] = [];
-                    }
-                    ancestorsByGeneration[gen].push(ancestor);
-                });
+                // Filter out ancestors already shown in this session
+                const unseenAncestors = eligibleAncestors.filter(ancestor =>
+                    !shownAncestorIds.has(ancestor.person.id)
+                );
 
-                // Select from generations in priority order:
-                // Generation 2 = grandparents, 3 = great-grandparents, 4 = 2nd great-grandparents
-                let selectedAncestor = null;
-                for (let gen = 2; gen <= 4; gen++) {
-                    if (ancestorsByGeneration[gen] && ancestorsByGeneration[gen].length > 0) {
-                        // Randomly select from this generation
-                        const randomIndex = Math.floor(Math.random() * ancestorsByGeneration[gen].length);
-                        selectedAncestor = ancestorsByGeneration[gen][randomIndex];
-                        break;
-                    }
+                // Check if we've shown all ancestors
+                if (unseenAncestors.length === 0) {
+                    showError('You\'ve seen all your ancestors with photos! Refresh the page to see them again, or try a different starting person.');
+                    return;
                 }
 
-                // If no ancestors in generations 2-4, pick from any available generation
-                if (!selectedAncestor) {
-                    const randomIndex = Math.floor(Math.random() * eligibleAncestors.length);
-                    selectedAncestor = eligibleAncestors[randomIndex];
-                }
+                // Truly random selection - all ancestors have equal probability
+                // Regardless of generation
+                const randomIndex = Math.floor(Math.random() * unseenAncestors.length);
+                const selectedAncestor = unseenAncestors[randomIndex];
+
+                // Mark this ancestor as shown
+                shownAncestorIds.add(selectedAncestor.person.id);
 
                 displayAncestor(selectedAncestor);
 
@@ -853,11 +1161,21 @@
             document.getElementById('discoverBtn').disabled = false;
         }
 
-        // Initialize with default token if first time
+        // Initialize on page load
         (function init() {
-            if (!localStorage.getItem('familysearch_access_token')) {
-                // Set the default token for first-time users
-                localStorage.setItem('familysearch_access_token', 'b0-3c3A24aEWSm.VjCpDAmlYI0');
+            // Load saved username if "remember me" was checked
+            const savedUsername = localStorage.getItem('familysearch_username');
+            if (savedUsername) {
+                document.getElementById('username').value = savedUsername;
+                document.getElementById('rememberMe').checked = true;
+            }
+
+            // Check if we have a valid token
+            const token = localStorage.getItem('familysearch_access_token');
+            if (token) {
+                const loginStatus = document.getElementById('loginStatus');
+                loginStatus.className = 'login-status success';
+                loginStatus.textContent = '✓ Access token found. You can discover ancestors!';
             }
         })();
     </script>
