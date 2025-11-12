@@ -365,7 +365,7 @@
         }
 
         async function fetchAncestry(personId, accessToken) {
-            const url = `https://apibeta.familysearch.org/platform/tree/ancestry?person=${personId}&generations=8&personDetails=true`;
+            const url = `https://apibeta.familysearch.org/platform/tree/ancestry?person=${personId}&generations=4&personDetails=true`;
             return await fetchWithAuth(url, accessToken);
         }
 
@@ -437,6 +437,127 @@
             }
         }
 
+        function getHistoricalEvent(birthYear, birthPlace) {
+            // Extract country from birth place
+            const country = extractCountry(birthPlace);
+
+            // Historical events database - organized by year ranges and countries
+            const events = {
+                'United States': {
+                    1776: 'the American Revolutionary War was beginning',
+                    1861: 'the American Civil War started',
+                    1865: 'the Civil War ended and slavery was abolished',
+                    1869: 'the Transcontinental Railroad was completed',
+                    1876: 'Alexander Graham Bell invented the telephone',
+                    1898: 'the Spanish-American War took place',
+                    1903: 'the Wright Brothers made their first flight',
+                    1914: 'World War I began in Europe',
+                    1918: 'World War I ended',
+                    1929: 'the Great Depression began',
+                    1941: 'the United States entered World War II',
+                    1945: 'World War II ended',
+                    1950: 'the Korean War began',
+                    1963: 'President John F. Kennedy was assassinated',
+                    1969: 'astronauts walked on the moon for the first time'
+                },
+                'England': {
+                    1837: 'Queen Victoria began her reign',
+                    1854: 'the Crimean War began',
+                    1876: 'the telephone was invented',
+                    1901: 'Queen Victoria died and King Edward VII became king',
+                    1914: 'World War I began',
+                    1918: 'World War I ended',
+                    1939: 'World War II began',
+                    1945: 'World War II ended',
+                    1952: 'Queen Elizabeth II became queen',
+                    1969: 'the first man walked on the moon'
+                },
+                'Mexico': {
+                    1821: 'Mexico gained independence from Spain',
+                    1846: 'the Mexican-American War began',
+                    1910: 'the Mexican Revolution started',
+                    1917: 'Mexico adopted a new constitution',
+                    1968: 'the Summer Olympics were held in Mexico City'
+                },
+                'Germany': {
+                    1871: 'Germany unified as one nation',
+                    1914: 'World War I began',
+                    1918: 'World War I ended',
+                    1933: 'Adolf Hitler came to power',
+                    1939: 'World War II began',
+                    1945: 'World War II ended',
+                    1961: 'the Berlin Wall was built',
+                    1989: 'the Berlin Wall fell'
+                },
+                'France': {
+                    1848: 'the French Revolution of 1848 occurred',
+                    1870: 'the Franco-Prussian War began',
+                    1914: 'World War I began',
+                    1918: 'World War I ended',
+                    1939: 'World War II began',
+                    1944: 'Paris was liberated from Nazi occupation',
+                    1945: 'World War II ended'
+                },
+                'default': {
+                    1876: 'the telephone was invented',
+                    1903: 'the Wright Brothers made their first flight',
+                    1914: 'World War I began',
+                    1918: 'World War I ended',
+                    1929: 'the Great Depression affected countries worldwide',
+                    1939: 'World War II began',
+                    1945: 'World War II ended',
+                    1969: 'astronauts walked on the moon for the first time'
+                }
+            };
+
+            // Get events for the specific country or use default
+            const countryEvents = events[country] || events['default'];
+
+            // Find the closest historical event (within 2 years)
+            let closestEvent = null;
+            let closestDistance = Infinity;
+
+            for (const [year, event] of Object.entries(countryEvents)) {
+                const eventYear = parseInt(year);
+                const distance = Math.abs(eventYear - birthYear);
+
+                if (distance <= 2 && distance < closestDistance) {
+                    closestDistance = distance;
+                    closestEvent = {
+                        year: eventYear,
+                        description: event
+                    };
+                }
+            }
+
+            return closestEvent;
+        }
+
+        function extractCountry(birthPlace) {
+            if (!birthPlace) return null;
+
+            const place = birthPlace.toLowerCase();
+
+            // Common country mappings
+            if (place.includes('united states') || place.includes('usa') || place.includes('u.s.')) {
+                return 'United States';
+            }
+            if (place.includes('england') || place.includes('britain') || place.includes('uk')) {
+                return 'England';
+            }
+            if (place.includes('mexico') || place.includes('méxico')) {
+                return 'Mexico';
+            }
+            if (place.includes('germany') || place.includes('deutschland')) {
+                return 'Germany';
+            }
+            if (place.includes('france')) {
+                return 'France';
+            }
+
+            return null;
+        }
+
         function generateLifeStory(person) {
             const info = getDisplayInfo(person);
             const pronouns = getPronouns(info.gender);
@@ -444,12 +565,29 @@
 
             let story = `Meet ${info.name}! `;
 
+            // Extract birth year for historical event lookup
+            let birthYear = null;
+            if (info.lifespan) {
+                const yearMatch = info.lifespan.match(/(\d{4})-(\d{4})/);
+                if (yearMatch && yearMatch[1]) {
+                    birthYear = parseInt(yearMatch[1]);
+                }
+            }
+
             if (info.birthDate && info.birthPlace) {
                 story += `${firstName} was born on ${info.birthDate} in ${info.birthPlace}. `;
             } else if (info.birthDate) {
                 story += `${firstName} was born in ${info.birthDate}. `;
             } else if (info.birthPlace) {
                 story += `${firstName} was born in ${info.birthPlace}. `;
+            }
+
+            // Add historical event if we have birth year and place
+            if (birthYear && info.birthPlace) {
+                const historicalEvent = getHistoricalEvent(birthYear, info.birthPlace);
+                if (historicalEvent) {
+                    story += `Around the time ${firstName} was born, ${historicalEvent.description}! `;
+                }
             }
 
             if (info.lifespan) {
@@ -600,9 +738,9 @@
                 });
 
                 // Select from generations in priority order:
-                // Generation 3 = great-grandparents, 4 = 2nd great-grandparents, 5 = 3rd great-grandparents
+                // Generation 2 = grandparents, 3 = great-grandparents, 4 = 2nd great-grandparents
                 let selectedAncestor = null;
-                for (let gen = 3; gen <= 8; gen++) {
+                for (let gen = 2; gen <= 4; gen++) {
                     if (ancestorsByGeneration[gen] && ancestorsByGeneration[gen].length > 0) {
                         // Randomly select from this generation
                         const randomIndex = Math.floor(Math.random() * ancestorsByGeneration[gen].length);
@@ -611,7 +749,7 @@
                     }
                 }
 
-                // If no ancestors in generations 3-8, pick from any available generation
+                // If no ancestors in generations 2-4, pick from any available generation
                 if (!selectedAncestor) {
                     const randomIndex = Math.floor(Math.random() * eligibleAncestors.length);
                     selectedAncestor = eligibleAncestors[randomIndex];
